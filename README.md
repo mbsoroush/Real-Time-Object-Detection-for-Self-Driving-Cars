@@ -10,7 +10,7 @@
 
 ---
 
-## 🔰 Overview
+## Overview
 This repository compares **nine real-time object detectors** on the same task and the same data: finding **cars, trucks, pedestrians, bicyclists and traffic lights** in images from a car-mounted front camera.
 
 The project asks a question that matters for driving, where a model has to be both accurate **and** fast:
@@ -19,15 +19,15 @@ The project asks a question that matters for driving, where a model has to be bo
 
 Compared models (all fine-tuned from COCO-pretrained weights):
 
-- 📱 SSDlite320 (MobileNetV3-Large)  
-- 🎯 SSD300 (VGG16)  
-- ⚡ YOLOv8n  
-- ⚡ YOLO11n  
-- ⚡ YOLO11s  
-- 🔲 RF-DETR nano  
-- 🔲 RF-DETR small  
-- 🔬 D-FINE nano  
-- 🔬 D-FINE small  
+- SSDlite320 (MobileNetV3-Large)  
+- SSD300 (VGG16)  
+- YOLOv8n  
+- YOLO11n  
+- YOLO11s  
+- RF-DETR nano  
+- RF-DETR small  
+- D-FINE nano  
+- D-FINE small  
 
 The project has two parts:
 1. **Notebook (version 2) · The benchmark** → data audit and EDA, a time-based leakage-free split, nine models trained under one protocol, one shared evaluator, a speed benchmark, and a visual comparison of every model's predictions.  
@@ -35,9 +35,9 @@ The project has two parts:
 
 ---
 
-## 📦 Dataset
+## Dataset
 The notebook uses a road-scene dataset that I published on Kaggle:  
-👉 [Car Camera Photos](https://www.kaggle.com/datasets/mbsoroush/car-camera-photos)
+[Car Camera Photos](https://www.kaggle.com/datasets/mbsoroush/car-camera-photos)
 
 - **22,241** images on disk, of which **18,000** have annotations (the other 4,241 are not labelled and are ignored)  
 - **132,406** annotation rows (132,384 boxes after cleaning), **7.4 objects per image** on average (maximum 31)  
@@ -60,7 +60,7 @@ The dataset remains subject to the terms of its original source; see the Kaggle 
 
 ---
 
-## ⚙️ Installation
+## Installation
 Clone the repository and install the dependencies:
 
 ```bash
@@ -75,13 +75,13 @@ pip install -r requirements.txt
 Two packages need care (both caused real failures during development, see [Troubleshooting](#-troubleshooting)):
 `setuptools` must be older than 81 (it provides `pkg_resources`, which RF-DETR's training library imports), and `torchaudio` must not be installed with a mismatched version (it breaks `import transformers`). `requirements.txt` already handles both.
 
-## 🚀 Usage
+## Usage
 
 **On Kaggle (the tested setup):**
 
-1. ✅ Open the Kaggle notebook and add the dataset `mbsoroush/car-camera-photos` as input  
-2. ✅ Enable **GPU T4 x2** and **Internet** (the pretrained weights are downloaded)  
-3. ✅ Run all cells  
+1. Open the Kaggle notebook and add the dataset `mbsoroush/car-camera-photos` as input  
+2. Enable **GPU T4 x2** and **Internet** (the pretrained weights are downloaded)  
+3.  Run all cells  
 
 The notebook has a `FAST_DEV` switch in its configuration cell:
 
@@ -96,15 +96,15 @@ The two GPUs work through two job queues in parallel; every model has a time cap
 
 ---
 
-## 🧹 Preprocessing Steps
+## Preprocessing Steps
 
 All models share one data protocol, so their results are comparable:
 
-1. ✅ **Data audit and cleaning**  
+1. **Data audit and cleaning**  
    - Exact duplicate rows removed (20), boxes thinner than 2 px removed (2), reversed or out-of-image boxes checked (none found)  
    - Class mapping verified by looking at random crops of every class  
 
-2. ✅ **Leakage-free, time-based split**  
+2. **Leakage-free, time-based split**  
    - The frames are consecutive video frames, so a random split would put near-identical images in train and test  
    - Frames are sorted by timestamp and cut into **40 contiguous blocks**; whole blocks go to train / validation / test (70 / 15 / 15 %)  
    - Out of many random block assignments, the one with the **best class balance** across the three splits is chosen  
@@ -112,20 +112,20 @@ All models share one data protocol, so their results are comparable:
    - Result: 12,040 train / 2,580 validation / 2,580 test frames (91,444 / 17,912 / 17,957 boxes)  
    - The validation split selects checkpoints; the **test split is used once**, at the end  
 
-3. ✅ **Same files for every model**  
+3. **Same files for every model**  
    - The split is exported once (YOLO format, also read by RF-DETR) and the annotation table is shared by the SSD and D-FINE scripts  
 
 ![Time-based split](results/figures/split_overview.png)
 
 ---
 
-📌 After preprocessing, the data was ready for training on every model.
+After preprocessing, the data was ready for training on every model.
 
-## 🧠 Model Training Steps
+## Model Training Steps
 
 All models were trained on Kaggle with GPU acceleration (2x Tesla T4).
 
-1. ✅ **Models** (COCO-pretrained, new 5-class head)  
+1. **Models** (COCO-pretrained, new 5-class head)  
 
 | Family | Models | Library |
 |---|---|---|
@@ -134,29 +134,29 @@ All models were trained on Kaggle with GPU acceleration (2x Tesla T4).
 | RF-DETR | nano, small | rfdetr |
 | D-FINE | nano, small | Hugging Face Transformers |
 
-2. ✅ **Training setup**  
+2. **Training setup**  
    - Each family uses its own fine-tuning recipe (Ultralytics defaults for YOLO, the package defaults for RF-DETR, AdamW with a cosine schedule for SSD and D-FINE), with a **wall-clock cap** per model (none of them reached it)  
    - Epochs: YOLO 25, SSD300 10, SSDlite320 20, RF-DETR 10, D-FINE 10  
    - The best checkpoint on the **validation split** (by validation mAP, following each framework's selection rule) is the one evaluated on test  
    - Each model runs in its own process, so a failure never stops the others  
 
-3. ✅ **One evaluator for all models**  
+3. **One evaluator for all models**  
    - Predictions of every model are scored with **pycocotools** (mAP50-95, mAP50, AP by object size, per-class AP, AR) on the same test frames  
    - Precision, recall and F1 at a fixed operating point (score ≥ 0.25, IoU ≥ 0.5)  
 
-4. ✅ **Speed benchmark**  
+4. **Speed benchmark**  
    - Measured separately, **one model at a time on an idle GPU**: batch size 1, FP32  
    - End-to-end: raw image in, final detections out (pre-processing and NMS included where a model needs it)  
    - Real-time is defined as **at least 30 FPS**  
 
-5. ✅ **Visual comparison**  
+5. **Visual comparison**  
    - Every model's predictions are drawn on the same test images, next to the ground truth  
 
 ---
 
-📌 After training and evaluation, every model was compared on accuracy, speed and size, not on accuracy alone.
+After training and evaluation, every model was compared on accuracy, speed and size, not on accuracy alone.
 
-## 📊 Results
+## Results
 
 ### Test split: 2,580 frames, 17,957 boxes (single run per model)
 
@@ -174,14 +174,14 @@ All models were trained on Kaggle with GPU acceleration (2x Tesla T4).
 
 **Key findings**
 
-1. ✅ **Best trade-off: YOLO11s.** It reaches 0.269 mAP50-95, **96 % of the best accuracy, at about 3.3x the speed** of D-FINE small (10.2 ms vs 33.9 ms)  
-2. ✅ **Most accurate: D-FINE small** (0.280), but at 29.5 FPS it just misses the 30 FPS line on a T4. It uses the unoptimised Hugging Face implementation, so a deployed version would likely be faster  
-3. ✅ **Fastest: YOLOv8n** (8.0 ms, 124 FPS) still reaches 0.239, ahead of every nano model and both SSDs  
-4. ✅ **RF-DETR small has the best mAP50** (0.554) but loses accuracy at strict overlap, so its boxes are placed less tightly than those of D-FINE small or YOLO11s  
-5. ✅ **Eight of nine models run at 30 FPS or more**; the only one that does not is D-FINE small, by half a frame per second  
-6. ✅ **SSD is clearly behind the newer families:** SSD300 reaches 0.174 and SSDlite320 only 0.073. The fixed 300 / 320 px input shrinks small objects further, and SSDlite's validation mAP stayed flat after the first epoch, so its result mainly reflects this input size and recipe  
-7. ✅ **Rare classes and small objects are the bottleneck for every model:** pedestrian AP is 0.01–0.18 and bicyclist AP 0.01–0.12 (cars: 0.20–0.51), and small-object AP is only 0.02–0.23 against 0.48–0.86 for large objects  
-8. ✅ **Precision at a fixed threshold is not comparable across families:** D-FINE shows precision of about 0.3 at score 0.25 but recall of about 0.8, because it emits several overlapping class guesses per object. Threshold-free mAP is the fairer comparison  
+1. **Best trade-off: YOLO11s.** It reaches 0.269 mAP50-95, **96 % of the best accuracy, at about 3.3x the speed** of D-FINE small (10.2 ms vs 33.9 ms)  
+2. **Most accurate: D-FINE small** (0.280), but at 29.5 FPS it just misses the 30 FPS line on a T4. It uses the unoptimised Hugging Face implementation, so a deployed version would likely be faster  
+3. **Fastest: YOLOv8n** (8.0 ms, 124 FPS) still reaches 0.239, ahead of every nano model and both SSDs  
+4. **RF-DETR small has the best mAP50** (0.554) but loses accuracy at strict overlap, so its boxes are placed less tightly than those of D-FINE small or YOLO11s  
+5. **Eight of nine models run at 30 FPS or more**; the only one that does not is D-FINE small, by half a frame per second  
+6. **SSD is clearly behind the newer families:** SSD300 reaches 0.174 and SSDlite320 only 0.073. The fixed 300 / 320 px input shrinks small objects further, and SSDlite's validation mAP stayed flat after the first epoch, so its result mainly reflects this input size and recipe  
+7. **Rare classes and small objects are the bottleneck for every model:** pedestrian AP is 0.01–0.18 and bicyclist AP 0.01–0.12 (cars: 0.20–0.51), and small-object AP is only 0.02–0.23 against 0.48–0.86 for large objects  
+8. **Precision at a fixed threshold is not comparable across families:** D-FINE shows precision of about 0.3 at score 0.25 but recall of about 0.8, because it emits several overlapping class guesses per object. Threshold-free mAP is the fairer comparison  
 
 **Which model should I pick?**
 
@@ -202,9 +202,9 @@ All models were trained on Kaggle with GPU acceleration (2x Tesla T4).
 
 ---
 
-📌 On this dataset, speed, size and rare-class performance separate the models more than the top accuracy numbers do.
+On this dataset, speed, size and rare-class performance separate the models more than the top accuracy numbers do.
 
-## 🕰️ Project History
+## Project History
 
 The project started as a two-model experiment (version 1, kept in `archive/`) and was rebuilt as a controlled benchmark (version 2, the main notebook).
 
@@ -219,91 +219,91 @@ The project started as a two-model experiment (version 1, kept in `archive/`) an
 
 What version 1 showed, and why it was replaced:
 
-1. ❌ **The split leaked.** Rows were split, not frames, so the same image appeared in both train and validation with different subsets of its boxes (17,707 train images and 12,950 validation images from about 18,000 frames). Its numbers cannot be compared with version 2.  
-2. ❌ **Validation labels were incomplete.** Each copy of a frame only carried part of its true boxes, which lowered precision (0.23 for YOLOv8n, with recall 0.63; mAP50 0.197, mAP50-95 0.108).  
-3. ❌ **The SSD result was a setup problem, not an architecture result.** Trained without a pretrained detector on 300 × 300 inputs, it ended at mAP50 0.033 (mAP50-95 0.013, recall@100 0.14) and stopped improving after the first epochs.  
+1. **The split leaked.** Rows were split, not frames, so the same image appeared in both train and validation with different subsets of its boxes (17,707 train images and 12,950 validation images from about 18,000 frames). Its numbers cannot be compared with version 2.  
+2. **Validation labels were incomplete.** Each copy of a frame only carried part of its true boxes, which lowered precision (0.23 for YOLOv8n, with recall 0.63; mAP50 0.197, mAP50-95 0.108).  
+3. **The SSD result was a setup problem, not an architecture result.** Trained without a pretrained detector on 300 × 300 inputs, it ended at mAP50 0.033 (mAP50-95 0.013, recall@100 0.14) and stopped improving after the first epochs.  
 
 Version 2 fixes these issues, and the comparison was widened so the conclusions rest on a fair protocol. The archived notebook is kept unchanged for transparency.
 
 ---
 
-## 🧪 Troubleshooting
+## Troubleshooting
 
 Common issues and their solutions when running the notebook:
 
-1. ❌ **`No module named 'pkg_resources'` when RF-DETR starts**  
+1. **`No module named 'pkg_resources'` when RF-DETR starts**  
    - Cause: `setuptools` 82 or newer no longer ships `pkg_resources`, which `pytorch-lightning` still imports  
-   - ✅ Solution:  
+   - Solution:  
      - `pip install "setuptools<81"` (the notebook's install cell already does this)  
 
-2. ❌ **D-FINE is skipped; `import transformers` fails with a `libtorchaudio` error**  
+2. **D-FINE is skipped; `import transformers` fails with a `libtorchaudio` error**  
    - Cause: installing RF-DETR / Ultralytics upgrades torch, and the pre-installed `torchaudio` no longer matches  
-   - ✅ Solution:  
+   - Solution:  
      - `pip uninstall -y torchaudio` (it is not needed here; the install cell already does this)  
 
-3. ❌ **A model family is reported as MISSING in the environment check**  
+3. **A model family is reported as MISSING in the environment check**  
    - Cause: a package failed to install or import  
-   - ✅ Solution:  
+   - Solution:  
      - Read the message printed next to the package; the notebook tries to repair known problems automatically and skips only the affected models  
 
-4. ❌ **`FileNotFoundError` when locating the dataset**  
-   - ✅ Solution:  
+4. **`FileNotFoundError` when locating the dataset**  
+   - Solution:  
      - On Kaggle, add `car-camera-photos` as input; locally, set `INPUT_ROOT` to a folder that contains `labels_train.csv` and the images  
 
-5. ❌ **Weights fail to download**  
+5. **Weights fail to download**  
    - Cause: Internet is turned off  
-   - ✅ Solution:  
+   - Solution:  
      - Turn Internet on; the COCO-pretrained weights are downloaded at the start of each model  
 
-6. ❌ **RF-DETR shows no progress for a long time**  
+6. **RF-DETR shows no progress for a long time**  
    - Cause: its training library logs little to the notebook  
-   - ✅ Solution:  
+   - Solution:  
      - Wait for the "still running" line printed every 10 minutes, or read `outputs/logs/rfdetr_*_train.log`  
 
-7. ❌ **Results differ slightly from the README**  
+7. **Results differ slightly from the README**  
    - Cause: GPU operations are not fully deterministic, even with fixed seeds, and every model was trained once  
-   - ✅ Solution:  
+   - Solution:  
      - Differences below about 0.01–0.015 mAP50-95 are expected  
 
 ---
 
-📌 Following these steps should resolve most issues encountered when running the notebook.
+Following these steps should resolve most issues encountered when running the notebook.
 
-## 📦 Deliverables
+## Deliverables
 
 The project includes the following components:
 
-1. ✅ Benchmark notebook (version 2) → `notebooks/real-time-object-detection-for-self-driving-cars.ipynb` ([Kaggle version](https://www.kaggle.com/code/mbsoroush/real-time-object-detection-for-self-driving-cars))  
-2. ✅ Original experiment (version 1) → `archive/object-detection-for-self-driving-cars-v1.ipynb`  
-3. ✅ Dependencies → `requirements.txt`  
-4. ✅ Figures → `results/figures/`  
-5. ✅ Dataset → Car Camera Photos on Kaggle (`car-camera-photos`)  
+1. Benchmark notebook (version 2) → `notebooks/real-time-object-detection-for-self-driving-cars.ipynb` ([Kaggle version](https://www.kaggle.com/code/mbsoroush/real-time-object-detection-for-self-driving-cars))  
+2. Original experiment (version 1) → `archive/object-detection-for-self-driving-cars-v1.ipynb`  
+3. Dependencies → `requirements.txt`  
+4. Figures → `results/figures/`  
+5. Dataset → Car Camera Photos on Kaggle (`car-camera-photos`)  
 
 ---
 
-## 🏁 Conclusion
+## Conclusion
 
-1. ✅ **Objective Achieved**  
+1. **Objective Achieved**  
    - Trained and compared 9 real-time detectors from 4 families under one leakage-free protocol, with a shared evaluator and a separate speed benchmark  
 
-2. ✅ **Key Features**  
+2. **Key Features**  
    - A time-based split that prevents near-identical neighbouring frames from leaking between train and test  
    - One evaluator (pycocotools) for every model, with per-class and per-size AP  
    - End-to-end latency measured at batch size 1 on an idle GPU  
    - Side-by-side visual predictions of every model on the same test images  
    - A pipeline that isolates every model in its own process, repairs known environment problems and respects a global time budget  
 
-3. ✅ **Impact**  
+3. **Impact**  
    - Shows that accuracy alone does not choose a real-time detector: the most accurate model (D-FINE small) is about 3.3x slower than the model with 96 % of its accuracy (YOLO11s)  
 
-4. ✅ **Limitations**  
+4. **Limitations**  
    - Every model was trained **once**, so gaps below about 0.01–0.015 mAP50-95 should not be read as real differences  
    - Models keep their own native input sizes (RF-DETR 384 / 512, SSD 300 / 320, others 480) and different epoch counts  
    - Latency was measured on a Kaggle T4 in FP32; the D-FINE numbers use the unoptimised Hugging Face port and torchvision's SSD post-processing adds fixed overhead, so those latencies are pessimistic  
    - One dataset with a single camera setup; large-object AP rests on few boxes and is noisy  
    - The effect of the time-based split was not measured against a random split in version 2  
 
-5. ✅ **Future Improvements**  
+5. **Future Improvements**  
    - Higher input resolution, since most objects are tiny (a hypothesis still to be tested)  
    - Class-balanced sampling or loss weighting for pedestrians and bicyclists  
    - Several seeds per model to measure run-to-run noise  
@@ -312,11 +312,8 @@ The project includes the following components:
 
 ---
 
-📌 With this project, we showed that **a fair, leakage-free comparison** matters more than any single accuracy number when choosing a real-time detector.
+With this project, we showed that **a fair, leakage-free comparison** matters more than any single accuracy number when choosing a real-time detector.
 
-## ⚖️ License
+## License
 
-This project is licensed under the [GNU General Public License v3.0](https://github.com/mbsoroush/RealTimeObjectDetectionForSelfDrivingCars/blob/main/LICENSE).  
-You are free to use, modify and distribute the code under the terms of the GPL-3.0; derivative works must be released under the same license.
-
-The archived version-1 notebook keeps the licence notice from its original header. The dataset is not covered by this license: it remains subject to the terms of its original source on Kaggle.
+This project is licensed under the GNU Affero General Public License v3.0 (AGPL-3.0). See the [LICENSE](LICENSE) file for details.
